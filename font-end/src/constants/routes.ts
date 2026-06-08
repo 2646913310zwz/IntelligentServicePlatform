@@ -1,0 +1,33 @@
+export const ROUTES = {
+  DASHBOARD: '/dashboard',
+  CHAT: '/chat',
+  KNOWLEDGE: '/knowledge',
+  TOOLS: '/tools',
+  AGENT: '/agent',
+  WORKFLOW: '/workflow',
+  ANALYTICS: '/analytics',
+  MARKETPLACE: '/marketplace',
+  MEMORY: '/memory',
+  EVAL: '/eval',
+  SAFETY: '/safety',
+  COST: '/cost',
+  PROMPT: '/prompt',
+  INTEGRATION: '/integration',
+} as const;
+
+export const NAV_ITEMS = [
+  { key: 'dashboard', label: '仪表盘', icon: 'DashboardOutlined', path: ROUTES.DASHBOARD },
+  { key: 'chat', label: '智能对话', icon: 'MessageOutlined', path: ROUTES.CHAT },
+  { key: 'agent', label: '智能体管理', icon: 'RobotOutlined', path: ROUTES.AGENT },
+  { key: 'knowledge', label: '知识库', icon: 'BookOutlined', path: ROUTES.KNOWLEDGE },
+  { key: 'workflow', label: '工作流', icon: 'ApartmentOutlined', path: ROUTES.WORKFLOW },
+  { key: 'tools', label: '工具管理', icon: 'ToolOutlined', path: ROUTES.TOOLS },
+  { key: 'memory', label: '记忆管理', icon: 'DatabaseOutlined', path: ROUTES.MEMORY },
+  { key: 'prompt', label: '提示词管理', icon: 'FileTextOutlined', path: ROUTES.PROMPT },
+  { key: 'analytics', label: '数据分析', icon: 'BarChartOutlined', path: ROUTES.ANALYTICS },
+  { key: 'eval', label: '评估系统', icon: 'ExperimentOutlined', path: ROUTES.EVAL },
+  { key: 'safety', label: '安全中心', icon: 'SafetyOutlined', path: ROUTES.SAFETY },
+  { key: 'cost', label: '成本分析', icon: 'DollarOutlined', path: ROUTES.COST },
+  { key: 'marketplace', label: '应用市场', icon: 'ShopOutlined', path: ROUTES.MARKETPLACE },
+  { key: 'integration', label: '集成管理', icon: 'LinkOutlined', path: ROUTES.INTEGRATION },
+] as const;

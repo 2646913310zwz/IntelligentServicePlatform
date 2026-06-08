@@ -1,0 +1,23 @@
+{
+  "mcpServers": {
+    "isp-db": {
+      "command": "npx",
+      "args": ["tsx", "service-side/mcp-servers/db-server.ts"],
+      "env": {
+        "DB_HOST": "localhost",
+        "DB_PORT": "3306",
+        "DB_NAME": "isp",
+        "DB_USER": "root",
+        "DB_PASSWORD": ""
+      }
+    },
+    "isp-api": {
+      "command": "npx",
+      "args": ["tsx", "service-side/mcp-servers/api-server.ts"],
+      "env": {
+        "API_BASE_URL": "http://localhost:3000",
+        "API_TOKEN": ""
+      }
+    }
+  }
+}
