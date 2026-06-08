@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getCostSummary, getUserQuota, getCostLogs } from '../../api/cost';
 import { Card, Typography, Spin, Empty, Table } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import {
   DollarOutlined,
   FallOutlined,
@@ -10,17 +11,17 @@ import {
 const { Text, Title } = Typography;
 
 export default function CostPage() {
-  const { data: summary, isLoading: loadingSummary } = useQuery({
+  const { data: summary, isLoading: loadingSummary, error: sumError, refetch: sumRefetch } = useQuery({
     queryKey: ['cost-summary'],
     queryFn: getCostSummary,
   });
 
-  const { data: quota, isLoading: loadingQuota } = useQuery({
+  const { data: quota, isLoading: loadingQuota, error: quotaError, refetch: quotaRefetch } = useQuery({
     queryKey: ['user-quota'],
     queryFn: getUserQuota,
   });
 
-  const { data: logsData } = useQuery({
+  const { data: logsData, error: logsError, refetch: logsRefetch } = useQuery({
     queryKey: ['cost-logs'],
     queryFn: () => getCostLogs(1, 20),
   });
@@ -105,6 +106,8 @@ export default function CostPage() {
         <div className="flex items-center justify-center py-12">
           <Spin size="large" description="加载费用数据中..." />
         </div>
+      ) : sumError || quotaError || logsError ? (
+        <ErrorDisplay error={(sumError || quotaError || logsError) as Error} refetch={() => { sumRefetch(); quotaRefetch(); logsRefetch(); }} title="加载费用数据失败" />
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">

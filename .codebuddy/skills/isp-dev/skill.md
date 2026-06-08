@@ -123,8 +123,12 @@ await execute('UPDATE user_quota SET daily_used = daily_used + ?, monthly_used =
 - 退出码 0 = 正常，非 0 = 有错误
 - 必须彩色输出：绿色 ✓ = 正常，黄色 ⚠ = 警告，红色 ✗ = 错误
 
-## 关键未完成项
-- 知识库创建后不能选择关联知识库（Agent 有 knowledge_bases 字段但 UI 未支持选择）
-- 智能体创建时不能选择关联工具
-- 工作流暂时未展示执行历史
-- Prompt 模板 render 功能前端未调用
+## 项目完成度
+- ✅ Agent 知识库/工具关联 — 创建/编辑时多选挂载
+- ✅ Agent/Memory/Safety 编辑功能 — 完整 CRUD
+- ✅ 工作流执行历史 — 显示最近 5 条记录
+- ✅ 全局 Error 处理 — 12 个业务页面全部兜底
+- ✅ 知识库/工具集搜索 + 分页
+- ✅ 对话导出 — PDF/Markdown/Excel/Word/JSON/TXT
+- ⚠️ Prompt 模板 render 功能前端仅 ChatPage 调用
+- ⚠️ 注册页面缺少确认密码和验证码

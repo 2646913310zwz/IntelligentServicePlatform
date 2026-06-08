@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getPromptTemplates, createPromptTemplate, updatePromptTemplate, deletePromptTemplate } from '../../api/prompt';
 import type { PromptTemplate } from '../../types';
-import { Card, Button, Typography, Modal, Form, Input, Tag, Table, message, Spin, Empty, Popconfirm } from 'antd';
+import { Card, Button, Typography, Modal, Form, Input, Tag, Table, message, Spin, Empty, Popconfirm, Result } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import {
   PlusOutlined,
   EditOutlined,
@@ -20,7 +21,7 @@ export default function PromptPage() {
   const [form] = Form.useForm();
   const queryClient = useQueryClient();
 
-  const { data: templates, isLoading } = useQuery({
+  const { data: templates, isLoading, error, refetch } = useQuery({
     queryKey: ['prompt-templates'],
     queryFn: () => getPromptTemplates(),
   });
@@ -156,6 +157,8 @@ export default function PromptPage() {
         <div className="flex items-center justify-center py-12">
           <Spin size="large" description="加载模板列表中..." />
         </div>
+      ) : error ? (
+        <ErrorDisplay error={error as Error} refetch={refetch} title="加载模板列表失败" />
       ) : (
         <Card>
           {!templates?.data || templates.data.length === 0 ? (

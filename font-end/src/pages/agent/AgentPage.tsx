@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getAgents, createAgent, deleteAgent, executeAgentStream, updateAgent } from '../../api/agent';
 import { getPromptTemplates } from '../../api/prompt';
+import { getKnowledgeBases } from '../../api/knowledge';
+import { getTools } from '../../api/tools';
 import {
   PlusOutlined,
   DeleteOutlined,
@@ -9,6 +11,7 @@ import {
   RobotOutlined,
   StopOutlined,
   FileTextOutlined,
+  EditOutlined,
 } from '@ant-design/icons';
 import {
   Card,
@@ -27,7 +30,9 @@ import {
   Row,
   Col,
   Tooltip,
+  Result,
 } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import type { Agent } from '../../types';
 import { getStatusColor, getStatusLabel } from '../../utils/status';
 
@@ -37,12 +42,13 @@ const { TextArea } = Input;
 export default function AgentPage() {
   const queryClient = useQueryClient();
   const [showCreate, setShowCreate] = useState(false);
+  const [editingAgent, setEditingAgent] = useState<Agent | null>(null);
   const [form] = Form.useForm();
   const [running, setRunning] = useState<Record<string, boolean>>({});
   const [outputs, setOutputs] = useState<Record<string, string>>({});
   const [queryInput, setQueryInput] = useState<Record<string, string>>({});
 
-  const { data: agents, isLoading } = useQuery({
+  const { data: agents, isLoading, error, refetch } = useQuery({
     queryKey: ['agents'],
     queryFn: () => getAgents(),
   });
@@ -52,13 +58,27 @@ export default function AgentPage() {
     queryFn: () => getPromptTemplates(),
   });
 
+  const { data: knowledgeBases } = useQuery({
+    queryKey: ['knowledge-bases'],
+    queryFn: () => getKnowledgeBases(1, 999),
+  });
+
+  const { data: tools } = useQuery({
+    queryKey: ['tools-all'],
+    queryFn: () => getTools(1, 999),
+  });
+
   const addAgent = useMutation({
-    mutationFn: () => createAgent(form.getFieldsValue()),
+    mutationFn: () => {
+      const values = form.getFieldsValue();
+      return editingAgent ? updateAgent(editingAgent.id, values) : createAgent(values);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       setShowCreate(false);
+      setEditingAgent(null);
       form.resetFields();
-      message.success('智能体创建成功');
+      message.success(editingAgent ? '智能体已更新' : '智能体创建成功');
     },
   });
 
@@ -91,9 +111,7 @@ export default function AgentPage() {
           setOutputs((prev) => ({ ...prev, [agent.id]: (prev[agent.id] || '') + `✅ ${(event.content as Record<string, unknown>).detail}\n` }));
         }
       },
-      () => {
-        setRunning((prev) => ({ ...prev, [agent.id]: false }));
-      },
+      () => setRunning((prev) => ({ ...prev, [agent.id]: false })),
       (err) => {
         setOutputs((prev) => ({ ...prev, [agent.id]: `❌ 错误: ${err}` }));
         setRunning((prev) => ({ ...prev, [agent.id]: false }));
@@ -115,6 +133,31 @@ export default function AgentPage() {
     message.success('状态已更新');
   };
 
+  const openEdit = (agent: Agent) => {
+    setEditingAgent(agent);
+    const kbIds = Array.isArray(agent.knowledge_bases) ? agent.knowledge_bases : [];
+    const toolIds = Array.isArray(agent.tools) ? agent.tools : [];
+    form.setFieldsValue({
+      name: agent.name,
+      model: agent.model,
+      system_prompt: agent.system_prompt,
+      description: agent.description,
+      knowledge_bases: kbIds,
+      tools: toolIds,
+    });
+    setShowCreate(true);
+  };
+
+  const kbOptions = (knowledgeBases?.data ?? []).map((kb) => ({
+    value: kb.id,
+    label: `${kb.name}${kb.description ? ` (${kb.description.slice(0, 20)})` : ''}`,
+  }));
+
+  const toolOptions = (tools?.data ?? []).map((t) => ({
+    value: t.id,
+    label: `${t.display_name || t.name} [${t.tool_type ?? 'tool'}]`,
+  }));
+
   return (
     <div className="p-6 max-w-7xl mx-auto min-h-[calc(100vh-144px)]">
       <div className="flex items-center justify-between mb-6">
@@ -125,7 +168,7 @@ export default function AgentPage() {
         <Button
           type="primary"
           icon={<PlusOutlined />}
-          onClick={() => setShowCreate(true)}
+          onClick={() => { setEditingAgent(null); form.resetFields(); setShowCreate(true); }}
           size="large"
         >
           创建智能体
@@ -136,12 +179,11 @@ export default function AgentPage() {
         <div className="flex items-center justify-center flex-1">
           <Spin size="large" description="加载中..." />
         </div>
+      ) : error ? (
+        <ErrorDisplay error={error as Error} refetch={refetch} title="加载智能体失败" />
       ) : !agents?.data || agents.data.length === 0 ? (
-        <Empty
-          description="暂无智能体，点击「创建智能体」开始"
-          className="mt-12"
-        >
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setShowCreate(true)}>
+        <Empty description="暂无智能体，点击「创建智能体」开始" className="mt-12">
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => { setEditingAgent(null); form.resetFields(); setShowCreate(true); }}>
             创建智能体
           </Button>
         </Empty>
@@ -160,10 +202,14 @@ export default function AgentPage() {
                     <div>
                       <Text strong>{agent.name}</Text>
                       <div>
-                        <Tag color={getStatusColor(agent.status)}>
-                          {getStatusLabel(agent.status)}
-                        </Tag>
+                        <Tag color={getStatusColor(agent.status)}>{getStatusLabel(agent.status)}</Tag>
                         <Tag>{agent.model}</Tag>
+                        {Array.isArray(agent.knowledge_bases) && agent.knowledge_bases.length > 0 && (
+                          <Tag color="green">{agent.knowledge_bases.length} 知识库</Tag>
+                        )}
+                        {Array.isArray(agent.tools) && agent.tools.length > 0 && (
+                          <Tag color="blue">{agent.tools.length} 工具</Tag>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -181,20 +227,14 @@ export default function AgentPage() {
                         { value: 'archived', label: '已归档' },
                       ]}
                     />
-                    <Popconfirm
-                      title="确定删除此智能体？"
-                      onConfirm={() => removeAgent.mutate(agent.id)}
-                    >
+                    <Button type="text" size="small" icon={<EditOutlined />} onClick={() => openEdit(agent)} />
+                    <Popconfirm title="确定删除此智能体？" onConfirm={() => removeAgent.mutate(agent.id)}>
                       <Button type="text" danger icon={<DeleteOutlined />} size="small" />
                     </Popconfirm>
                   </Space>
                 }
               >
-                <Paragraph
-                  ellipsis={{ rows: 2 }}
-                  type="secondary"
-                  className="mb-4"
-                >
+                <Paragraph ellipsis={{ rows: 2 }} type="secondary" className="mb-4">
                   {agent.description || agent.system_prompt}
                 </Paragraph>
 
@@ -235,15 +275,15 @@ export default function AgentPage() {
         title={
           <div className="flex items-center gap-2">
             <RobotOutlined className="text-primary-600" />
-            <span>创建智能体</span>
+            <span>{editingAgent ? '编辑智能体' : '创建智能体'}</span>
           </div>
         }
         open={showCreate}
-        onCancel={() => setShowCreate(false)}
+        onCancel={() => { setShowCreate(false); setEditingAgent(null); form.resetFields(); }}
         onOk={() => addAgent.mutate()}
         confirmLoading={addAgent.isPending}
         width={600}
-        okText="创建"
+        okText={editingAgent ? '更新' : '创建'}
         cancelText="取消"
         className="[&_.ant-modal-content]:rounded-2xl"
       >
@@ -254,18 +294,15 @@ export default function AgentPage() {
           requiredMark={false}
           className="py-4"
         >
-          <Form.Item
-            name="name"
-            label="名称"
-            rules={[{ required: true, message: '请输入智能体名称' }]}
-          >
+          <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入智能体名称' }]}>
             <Input placeholder="智能体名称" />
           </Form.Item>
 
-          <Form.Item
-            name="model"
-            label="模型"
-          >
+          <Form.Item name="description" label="描述">
+            <Input placeholder="简要描述智能体能力" />
+          </Form.Item>
+
+          <Form.Item name="model" label="模型">
             <Select>
               <Select.Option value="glm-4-flash">GLM-4-Flash</Select.Option>
               <Select.Option value="glm-4-plus">GLM-4-Plus</Select.Option>
@@ -276,18 +313,10 @@ export default function AgentPage() {
             </Select>
           </Form.Item>
 
-          <Form.Item
-            name="system_prompt"
-            label="系统提示词"
-            rules={[{ required: true, message: '请输入系统提示词' }]}
-          >
-            <TextArea
-              placeholder="你是一个专业的助手..."
-              rows={6}
-            />
+          <Form.Item name="system_prompt" label="系统提示词" rules={[{ required: true, message: '请输入系统提示词' }]}>
+            <TextArea placeholder="你是一个专业的助手..." rows={4} />
           </Form.Item>
 
-          {/* Prompt 模板快速填充 */}
           {(promptTemplates?.data ?? []).length > 0 && (
             <Form.Item label="从模板填充">
               <div className="flex items-center gap-2">
@@ -308,6 +337,14 @@ export default function AgentPage() {
               </div>
             </Form.Item>
           )}
+
+          <Form.Item name="knowledge_bases" label="关联知识库">
+            <Select mode="multiple" placeholder="选择要挂载的知识库" options={kbOptions} allowClear />
+          </Form.Item>
+
+          <Form.Item name="tools" label="关联工具">
+            <Select mode="multiple" placeholder="选择要挂载的工具" options={toolOptions} allowClear />
+          </Form.Item>
         </Form>
       </Modal>
     </div>

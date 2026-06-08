@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getMemories, createMemory, deleteMemory, searchMemories } from '../../api/memory';
+import { getMemories, createMemory, deleteMemory, searchMemories, updateMemory } from '../../api/memory';
 import type { UserMemory } from '../../types';
-import { Card, Button, Typography, Tag, Modal, Form, Select, message, Spin, Empty, Popconfirm, Input as AntInput } from 'antd';
+import { Card, Button, Typography, Tag, Modal, Form, Select, message, Spin, Empty, Popconfirm, Input as AntInput, Result } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import {
   ClockCircleOutlined,
   DatabaseOutlined,
   ProjectOutlined,
   PlusOutlined,
   DeleteOutlined,
+  EditOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 
@@ -19,9 +21,10 @@ export default function MemoryPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [form] = Form.useForm();
+  const [editingId, setEditingId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const { data: memories, isLoading } = useQuery({
+  const { data: memories, isLoading, error, refetch } = useQuery({
     queryKey: ['memories'],
     queryFn: () => getMemories(),
   });
@@ -33,11 +36,13 @@ export default function MemoryPage() {
   });
 
   const createMutation = useMutation({
-    mutationFn: createMemory,
+    mutationFn: (values: { memory_type: string; content: string; importance?: number }) =>
+      editingId ? updateMemory(editingId, values) : createMemory(values),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['memories'] });
-      message.success('记忆创建成功');
+      message.success(editingId ? '记忆更新成功' : '记忆创建成功');
       setShowCreate(false);
+      setEditingId(null);
       form.resetFields();
     },
     onError: () => {
@@ -137,6 +142,8 @@ export default function MemoryPage() {
           <div className="flex items-center justify-center py-12">
             <Spin size="large" description="加载记忆数据中..." />
           </div>
+        ) : error ? (
+          <ErrorDisplay error={error as Error} refetch={refetch} title="加载记忆失败" />
         ) : !displayData || displayData.length === 0 ? (
           <Empty description={searchQuery ? '未找到相关记忆' : '暂无记忆数据'} />
         ) : (
@@ -150,6 +157,8 @@ export default function MemoryPage() {
                   </div>
                   <Text>{memory.content}</Text>
                 </div>
+                <div className="flex gap-1">
+                <Button type="text" size="small" icon={<EditOutlined />} onClick={() => { setEditingId(memory.id); form.setFieldsValue({ memory_type: memory.memory_type, content: memory.content, importance: memory.importance }); setShowCreate(true); }} />
                 <Popconfirm title="确定删除此记忆？" onConfirm={() => deleteMutation.mutate(memory.id)}>
                   <Button size="small" danger icon={<DeleteOutlined />} />
                 </Popconfirm>
@@ -160,7 +169,8 @@ export default function MemoryPage() {
       </Card>
 
       <Modal
-        title="添加记忆"
+        title={editingId ? '编辑记忆' : '添加记忆'}
+        okText={editingId ? '更新' : '创建'}
         open={showCreate}
         onCancel={() => {
           setShowCreate(false);

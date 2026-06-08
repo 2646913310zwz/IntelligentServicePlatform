@@ -23,6 +23,7 @@ import {
   Divider,
   Typography,
 } from "antd";
+import ErrorDisplay from "../../components/common/ErrorDisplay";
 import {
   PlusOutlined,
   EditOutlined,
@@ -52,10 +53,12 @@ export default function KnowledgePage() {
     [],
   );
   const [searching, setSearching] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [kbPage, setKbPage] = useState(1);
 
-  const { data: kbs, isLoading } = useQuery({
+  const { data: kbs, isLoading, error, refetch } = useQuery({
     queryKey: ["knowledge-bases"],
-    queryFn: () => getKnowledgeBases(),
+    queryFn: () => getKnowledgeBases(kbPage, 20),
   });
 
   const createKb = useMutation({
@@ -144,6 +147,8 @@ export default function KnowledgePage() {
         <div className="flex items-center justify-center flex-1">
           <Spin size="large" description="加载知识库中..." />
         </div>
+      ) : error ? (
+        <ErrorDisplay error={error as Error} refetch={refetch} title="加载知识库失败" />
       ) : (
 
       <div className="flex gap-6 h-[calc(100vh-280px)]">
@@ -155,8 +160,28 @@ export default function KnowledgePage() {
               body: { padding: "12px", height: "100%", overflow: "auto" },
             }}
           >
+            <Input.Search
+              placeholder="搜索知识库..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              allowClear
+              size="small"
+              className="mb-2"
+            />
+            <div className="flex justify-between items-center mb-2">
+              <Text type="secondary" className="text-xs">
+                {kbs?.pagination?.total ?? 0} 个知识库
+              </Text>
+              {(kbs?.pagination?.total_pages ?? 0) > 1 && (
+                <div className="flex gap-1">
+                  <Button size="small" disabled={kbPage <= 1} onClick={() => setKbPage((p) => p - 1)}>&lt;</Button>
+                  <Text className="text-xs">{kbPage}/{kbs.pagination!.total_pages}</Text>
+                  <Button size="small" disabled={kbPage >= (kbs.pagination?.total_pages ?? 1)} onClick={() => setKbPage((p) => p + 1)}>&gt;</Button>
+                </div>
+              )}
+            </div>
             <div className="space-y-3">
-              {kbs?.data?.map((kb) => (
+              {(kbs?.data ?? []).filter((kb) => !searchText || kb.name.toLowerCase().includes(searchText.toLowerCase())).map((kb) => (
                 <Card
                   key={kb.id}
                   hoverable

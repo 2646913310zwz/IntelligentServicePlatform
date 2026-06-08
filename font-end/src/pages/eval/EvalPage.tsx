@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getEvaluationRuns, createEvaluationRun, getFeedback, deleteEvaluationRun } from '../../api/eval';
 import { Card, Button, Typography, Tag, Modal, Form, Input, Select, message, Spin, Empty, Table, Popconfirm } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import {
   DashboardOutlined,
   LikeOutlined,
@@ -18,7 +19,7 @@ export default function EvalPage() {
   const [form] = Form.useForm();
   const queryClient = useQueryClient();
 
-  const { data: evalRuns, isLoading } = useQuery({
+  const { data: evalRuns, isLoading, error, refetch } = useQuery({
     queryKey: ['eval-runs'],
     queryFn: () => getEvaluationRuns(),
   });
@@ -198,6 +199,8 @@ export default function EvalPage() {
           <div className="flex items-center justify-center py-12">
             <Spin size="large" description="加载评估记录中..." />
           </div>
+        ) : error ? (
+          <ErrorDisplay error={error as Error} refetch={refetch} title="加载评估数据失败" />
         ) : !evalRuns?.data || evalRuns.data.length === 0 ? (
           <Empty description="暂无评估记录" />
         ) : (

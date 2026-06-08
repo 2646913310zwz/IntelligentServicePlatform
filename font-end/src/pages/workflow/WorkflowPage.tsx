@@ -6,7 +6,7 @@ import {
   type NodeMouseHandler,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { getWorkflows, createWorkflow, deleteWorkflow, updateWorkflow, executeWorkflow } from '../../api/workflow';
+import { getWorkflows, createWorkflow, deleteWorkflow, updateWorkflow, executeWorkflow, getWorkflowExecutions } from '../../api/workflow';
 import {
   Card,
   Button,
@@ -22,6 +22,7 @@ import {
   Divider,
   InputNumber,
 } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import {
   PlusOutlined,
   DeleteOutlined,
@@ -47,9 +48,15 @@ export default function WorkflowPage() {
   const [showRunInput, setShowRunInput] = useState(false);
   const [runInput, setRunInput] = useState('{"query": ""}');
 
-  const { data: workflows, isLoading } = useQuery({
+  const { data: workflows, isLoading, error, refetch } = useQuery({
     queryKey: ['workflows'],
     queryFn: () => getWorkflows(),
+  });
+
+  const { data: history } = useQuery({
+    queryKey: ['workflow-history', selectedWf?.id],
+    queryFn: () => getWorkflowExecutions(selectedWf!.id),
+    enabled: !!selectedWf,
   });
 
   const addWf = useMutation({
@@ -100,7 +107,7 @@ export default function WorkflowPage() {
       id: n.id,
       type: 'default',
       position: n.position,
-      data: { label: n.label, config: (n as Record<string, unknown>).config || n.config || {} },
+      data: { label: n.label, config: (n as unknown as Record<string, unknown>).config || n.config || {} },
       style: {
         background: WORKFLOW_NODE_TYPES.find((nt) => nt.type === n.type)?.color + '20' || '#f1f5f9',
         border: `2px solid ${WORKFLOW_NODE_TYPES.find((nt) => nt.type === n.type)?.color || '#94a3b8'}`,
@@ -187,16 +194,16 @@ export default function WorkflowPage() {
 
   const runWf = async () => {
     if (!selectedWf) return;
-    let input: Record<string, unknown> = {};
+    setShowRunInput(false);
+    let input: Record<string, unknown>;
     try {
-      input = JSON.parse(runInput);
+      input = JSON.parse(runInput) as Record<string, unknown>;
     } catch {
       message.error('输入参数 JSON 格式不正确');
       return;
     }
-    setShowRunInput(false);
     try {
-      const result = await executeWorkflow(selectedWf.id, input);
+      const result = await executeWorkflow(selectedWf.id, input!);
       setExecResult(JSON.stringify(result, null, 2));
       message.success('工作流执行成功');
     } catch {
@@ -226,6 +233,8 @@ export default function WorkflowPage() {
         <div className="flex items-center justify-center flex-1">
           <Spin size="large" description="加载工作流中..." />
         </div>
+      ) : error ? (
+        <ErrorDisplay error={error as Error} refetch={refetch} title="加载工作流失败" />
       ) : (
         <div className="flex gap-6 flex-1">
         {/* Left sidebar - Workflow list */}
@@ -371,6 +380,24 @@ export default function WorkflowPage() {
                         {execResult}
                       </pre>
                     </Card>
+                  </div>
+                )}
+                {history?.data && history.data.length > 0 && (
+                  <div className="mt-4">
+                    <Divider className="my-3">
+                      <Text type="secondary" className="text-xs">执行历史</Text>
+                    </Divider>
+                    <div className="max-h-32 overflow-y-auto space-y-1">
+                      {history.data.slice(0, 5).map((h) => (
+                        <div key={h.id} className="flex items-center justify-between text-xs px-3 py-2 bg-gray-50 rounded">
+                          <span className={h.status === 'completed' ? 'text-green-600' : h.status === 'failed' ? 'text-red-600' : 'text-gray-500'}>
+                            {h.status === 'completed' ? '✅' : h.status === 'failed' ? '❌' : '⏳'} {h.status || 'pending'}
+                          </span>
+                          <Text type="secondary">{new Date(h.created_at).toLocaleString('zh-CN')}</Text>
+                          {h.total_tokens > 0 && <Text type="secondary">{h.total_tokens} tokens</Text>}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

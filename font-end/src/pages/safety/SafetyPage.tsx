@@ -1,38 +1,45 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getSafetyRules, createSafetyRule, deleteSafetyRule, updateSafetyRule } from '../../api/safety';
-import { Card, Button, Typography, Tag, Modal, Form, Input, Select, message, Spin, Empty, Popconfirm, Switch } from 'antd';
-import {
+import { Card, Button, Typography, Tag, Modal, Form, Input, Select, message, Spin, Empty, Popconfirm, Switch, Result } from 'antd';import {
   SafetyCertificateOutlined,
   LockOutlined,
   FilterOutlined,
   KeyOutlined,
   PlusOutlined,
+  EditOutlined,
   DeleteOutlined,
 } from '@ant-design/icons';
+
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 
 const { Text, Title } = Typography;
 
 export default function SafetyPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [form] = Form.useForm();
+  const [editingId, setEditingId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const { data: rules, isLoading } = useQuery({
+  const { data: rules, isLoading, error, refetch } = useQuery({
     queryKey: ['safety-rules'],
     queryFn: getSafetyRules,
   });
 
   const createMutation = useMutation({
-    mutationFn: createSafetyRule,
+    mutationFn: (values: Record<string, unknown>) => {
+      const { _isEdit, ...data } = values;
+      return _isEdit && editingId ? updateSafetyRule(editingId, data) : createSafetyRule(data);
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['safety-rules'] });
-      message.success('安全规则创建成功');
+      message.success(editingId ? '安全规则更新成功' : '安全规则创建成功');
       setShowCreate(false);
+      setEditingId(null);
       form.resetFields();
     },
     onError: () => {
-      message.error('创建失败');
+      message.error(editingId ? '更新失败' : '创建失败');
     },
   });
 
@@ -59,7 +66,11 @@ export default function SafetyPage() {
 
   const handleCreate = () => {
     form.validateFields().then((values) => {
-      createMutation.mutate(values);
+      if (editingId) {
+        createMutation.mutate({ ...values, _isEdit: true });
+      } else {
+        createMutation.mutate(values);
+      }
     });
   };
 
@@ -148,6 +159,8 @@ export default function SafetyPage() {
           <div className="flex items-center justify-center py-12">
             <Spin size="large" description="加载安全规则中..." />
           </div>
+        ) : error ? (
+          <ErrorDisplay error={error as Error} refetch={refetch} title="加载安全规则失败" />
         ) : !rules || rules.length === 0 ? (
           <Empty description="暂无安全规则" />
         ) : (
@@ -165,6 +178,7 @@ export default function SafetyPage() {
                   </div>
                   <div className="flex items-center gap-4">
                     <Switch checked={rule.enabled} onChange={(checked) => toggleMutation.mutate({ id: rule.id, enabled: checked })} />
+                    <Button type="text" size="small" icon={<EditOutlined />} onClick={() => { setEditingId(rule.id); form.setFieldsValue({ name: rule.name, rule_type: rule.rule_type, pattern: rule.pattern, action: rule.action }); setShowCreate(true); }} />
                     <Popconfirm title="确定删除此规则？" onConfirm={() => deleteMutation.mutate(rule.id)}>
                       <Button size="small" danger icon={<DeleteOutlined />} />
                     </Popconfirm>
@@ -177,13 +191,15 @@ export default function SafetyPage() {
       </Card>
 
       <Modal
-        title="添加安全规则"
+        title={editingId ? '编辑安全规则' : '添加安全规则'}
         open={showCreate}
         onCancel={() => {
           setShowCreate(false);
+          setEditingId(null);
           form.resetFields();
         }}
         onOk={handleCreate}
+        okText={editingId ? '更新' : '创建'}
         confirmLoading={createMutation.isPending}
         className="[&_.ant-modal-content]:rounded-2xl"
       >

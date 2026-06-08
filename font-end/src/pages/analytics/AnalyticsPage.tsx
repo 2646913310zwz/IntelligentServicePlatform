@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getDashboard, getDailyUsage } from '../../api/workflow';
-import { Card, Spin, Typography } from 'antd';
+import { Card, Spin, Typography, Result, Button } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import {
   BarChart,
   Bar,
@@ -21,11 +22,11 @@ import {
 const { Text, Title } = Typography;
 
 export default function AnalyticsPage() {
-  const { data: stats, isLoading } = useQuery({
+  const { data: stats, isLoading, error: statsError, refetch: statsRefetch } = useQuery({
     queryKey: ['analytics-dashboard'],
     queryFn: getDashboard,
   });
-  const { data: dailyUsage } = useQuery({
+  const { data: dailyUsage, error: dailyError, refetch: dailyRefetch } = useQuery({
     queryKey: ['analytics-daily'],
     queryFn: getDailyUsage,
   });
@@ -64,6 +65,8 @@ export default function AnalyticsPage() {
         <div className="flex items-center justify-center flex-1">
           <Spin size="large" description="加载数据分析中..." />
         </div>
+      ) : statsError || dailyError ? (
+        <ErrorDisplay error={(statsError || dailyError) as Error} refetch={() => { statsRefetch(); dailyRefetch?.(); }} title="加载分析数据失败" />
       ) : (
         <>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">

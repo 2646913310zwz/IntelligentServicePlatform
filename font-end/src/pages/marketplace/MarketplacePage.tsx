@@ -10,7 +10,9 @@ import {
   message,
   Spin,
   Empty,
+  Result,
 } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import {
   DownloadOutlined,
   StarOutlined,
@@ -24,12 +26,12 @@ const { Text, Title, Paragraph } = Typography;
 export default function MarketplacePage() {
   const [installing, setInstalling] = useState<string | null>(null);
 
-  const { data: agents, isLoading: loadingAgents } = useQuery({
+  const { data: agents, isLoading: loadingAgents, error: agentError, refetch: agentRefetch } = useQuery({
     queryKey: ['marketplace-agents'],
     queryFn: () => getAgentTemplates(),
   });
 
-  const { data: workflows, isLoading: loadingWorkflows } = useQuery({
+  const { data: workflows, isLoading: loadingWorkflows, error: wfError, refetch: wfRefetch } = useQuery({
     queryKey: ['marketplace-workflows'],
     queryFn: () => getWorkflowTemplates(),
   });
@@ -153,6 +155,10 @@ export default function MarketplacePage() {
         <div className="flex items-center justify-center min-h-[calc(100vh-280px)]">
           <Spin size="large" />
         </div>
+      ) : agentError ? (
+        <div className="flex items-center justify-center min-h-[calc(100vh-280px)]">
+          <ErrorDisplay error={agentError as Error} refetch={agentRefetch} title="加载 Agent 模板失败" />
+        </div>
       ) : agentItems.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {agentItems}
@@ -172,6 +178,10 @@ export default function MarketplacePage() {
       children: loadingWorkflows ? (
         <div className="flex items-center justify-center min-h-[calc(100vh-280px)]">
           <Spin size="large" />
+        </div>
+      ) : wfError ? (
+        <div className="flex items-center justify-center min-h-[calc(100vh-280px)]">
+          <ErrorDisplay error={wfError as Error} refetch={wfRefetch} title="加载 Workflow 模板失败" />
         </div>
       ) : workflowItems.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

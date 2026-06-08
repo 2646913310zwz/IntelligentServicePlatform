@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getIntegrations, createIntegration, updateIntegration, deleteIntegration, testIntegration } from '../../api/integration';
 import { Card, Button, Typography, Tag, Modal, Form, Input, Select, message, Spin, Empty, Popconfirm } from 'antd';
+import ErrorDisplay from '../../components/common/ErrorDisplay';
 import {
   PlusOutlined,
   EditOutlined,
@@ -21,7 +22,7 @@ export default function IntegrationPage() {
   const selectedType = Form.useWatch('integration_type', form);
   const queryClient = useQueryClient();
 
-  const { data: integrations, isLoading } = useQuery({
+  const { data: integrations, isLoading, error, refetch } = useQuery({
     queryKey: ['integrations'],
     queryFn: getIntegrations,
   });
@@ -104,6 +105,8 @@ export default function IntegrationPage() {
         <div className="flex items-center justify-center py-12">
           <Spin size="large" description="加载集成列表中..." />
         </div>
+      ) : error ? (
+        <ErrorDisplay error={error as Error} refetch={refetch} title="加载集成列表失败" />
       ) : !integrations || integrations.length === 0 ? (
         <Card>
           <Empty description="暂无集成，点击「添加集成」开始" />

@@ -17,7 +17,7 @@ import {
   Form,
   Select,
 } from 'antd';
-import {
+import ErrorDisplay from '../../components/common/ErrorDisplay';import {
   PlusOutlined,
   EditOutlined,
   DeleteOutlined,
@@ -40,10 +40,18 @@ export default function ToolsPage() {
   const [execToolId, setExecToolId] = useState<string | null>(null);
   const [execParams, setExecParams] = useState('{}');
 
-  const { data: tools, isLoading } = useQuery({
+  const { data: tools, isLoading, error, refetch } = useQuery({
     queryKey: ['tools'],
-    queryFn: () => getTools(),
+    queryFn: () => getTools(page, pageSize),
   });
+
+  const [searchText, setSearchText] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+
+  const filteredTools = (tools?.data ?? []).filter(
+    (t: Tool) => !searchText || t.name.toLowerCase().includes(searchText.toLowerCase()) || (t.display_name || '').toLowerCase().includes(searchText.toLowerCase()),
+  );
 
   const addTool = useMutation({
     mutationFn: () => {
@@ -238,15 +246,33 @@ export default function ToolsPage() {
         <div className="flex items-center justify-center flex-1">
           <Spin size="large" description="加载工具列表中..." />
         </div>
+      ) : error ? (
+        <ErrorDisplay error={error as Error} refetch={refetch} title="加载工具列表失败" />
       ) : (
         <Card>
           {tools?.data && tools.data.length > 0 ? (
+            <>
+            <Input.Search
+              placeholder="搜索工具名称..."
+              allowClear
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              className="mb-4 max-w-md"
+            />
             <Table
               columns={columns}
-              dataSource={tools.data}
+              dataSource={filteredTools}
               rowKey="id"
-              pagination={{ pageSize: 10 }}
+              pagination={{
+                current: page,
+                pageSize,
+                total: tools?.pagination?.total ?? filteredTools.length,
+                onChange: (p, ps) => { setPage(p); setPageSize(ps); },
+                showSizeChanger: true,
+                pageSizeOptions: ['10', '20', '50'],
+              }}
             />
+            </>
           ) : (
             <Empty description="暂无工具" className="py-12">
               <Button type="primary" icon={<PlusOutlined />} onClick={() => setShowCreate(true)}>
